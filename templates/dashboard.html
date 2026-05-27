@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SOC Simulation Dashboard</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: 'Segoe UI', sans-serif; background: #0d1117; color: #e6edf3; min-height: 100vh; }
+
+    .header {
+      background: #161b22; border-bottom: 1px solid #30363d;
+      padding: 16px 32px; display: flex; align-items: center; justify-content: space-between;
+    }
+    .header h1 { font-size: 20px; font-weight: 600; color: #58a6ff; }
+    .header .mode-badge {
+      background: #1f6feb; color: white; padding: 4px 12px;
+      border-radius: 20px; font-size: 12px; font-weight: 600;
+    }
+    .nav { display: flex; gap: 12px; }
+    .nav a {
+      color: #8b949e; text-decoration: none; padding: 6px 14px;
+      border-radius: 6px; font-size: 13px; border: 1px solid #30363d;
+    }
+    .nav a:hover { background: #21262d; color: #e6edf3; }
+    .nav a.active { background: #1f6feb; color: white; border-color: #1f6feb; }
+
+    .container { max-width: 1200px; margin: 0 auto; padding: 32px; }
+
+    .metrics-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 32px; }
+    .metric-card {
+      background: #161b22; border: 1px solid #30363d; border-radius: 10px; padding: 20px;
+    }
+    .metric-card .label { font-size: 12px; color: #8b949e; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 8px; }
+    .metric-card .value { font-size: 28px; font-weight: 700; color: #58a6ff; }
+    .metric-card .sub { font-size: 12px; color: #8b949e; margin-top: 4px; }
+
+    .main-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+
+    .card {
+      background: #161b22; border: 1px solid #30363d; border-radius: 10px; padding: 24px;
+    }
+    .card h2 { font-size: 14px; font-weight: 600; color: #8b949e; text-transform: uppercase;
+               letter-spacing: 1px; margin-bottom: 20px; }
+
+    .severity-badge {
+      display: inline-block; padding: 4px 14px; border-radius: 20px;
+      font-size: 13px; font-weight: 700; letter-spacing: 1px;
+    }
+    .severity-CRITICAL { background: #3d1a1a; color: #f85149; border: 1px solid #f85149; }
+    .severity-HIGH     { background: #2d1f0e; color: #f0883e; border: 1px solid #f0883e; }
+    .severity-MEDIUM   { background: #2d2a0e; color: #e3b341; border: 1px solid #e3b341; }
+    .severity-LOW      { background: #0e2d1a; color: #3fb950; border: 1px solid #3fb950; }
+    .severity-BENIGN   { background: #1b2a1b; color: #3fb950; border: 1px solid #3fb950; }
+    .severity-NONE     { background: #1b2a1b; color: #3fb950; border: 1px solid #3fb950; }
+
+    .field { margin-bottom: 16px; }
+    .field .field-label { font-size: 11px; color: #8b949e; text-transform: uppercase;
+                          letter-spacing: 1px; margin-bottom: 4px; }
+    .field .field-value { font-size: 14px; color: #e6edf3; font-family: monospace; }
+
+    .technique-card {
+      background: #0d1117; border: 1px solid #30363d; border-radius: 8px;
+      padding: 16px; margin-bottom: 12px;
+    }
+    .technique-id { font-size: 12px; color: #58a6ff; font-weight: 700; margin-bottom: 4px; }
+    .technique-name { font-size: 14px; color: #e6edf3; font-weight: 600; margin-bottom: 8px; }
+    .technique-playbook { font-size: 12px; color: #8b949e; line-height: 1.6; }
+
+    .playbook-box {
+      background: #0d1117; border-left: 3px solid #58a6ff;
+      padding: 16px; border-radius: 0 8px 8px 0; font-size: 13px;
+      color: #c9d1d9; line-height: 1.7;
+    }
+
+    .refresh-btn {
+      display: block; width: 100%; margin-top: 20px;
+      background: #1f6feb; color: white; border: none; padding: 12px;
+      border-radius: 8px; cursor: pointer; font-size: 14px; font-weight: 600;
+    }
+    .refresh-btn:hover { background: #388bfd; }
+
+    .event-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  </style>
+</head>
+<body>
+
+<div class="header">
+  <h1>⚡ SOC Incident Response Dashboard</h1>
+  <div class="nav">
+    <a href="/" class="active">Simulation</a>
+    <a href="/start-capture">Start Capture</a>
+    <a href="/live">Live Traffic</a>
+    <a href="/api/live-feed">API Feed</a>
+  </div>
+  <span class="mode-badge">SIMULATION MODE</span>
+</div>
+
+<div class="container">
+
+  <!-- Metrics Row -->
+  <div class="metrics-row">
+    <div class="metric-card">
+      <div class="label">Model F1 Score</div>
+      <div class="value">0.96</div>
+      <div class="sub">5-fold cross-validation</div>
+    </div>
+    <div class="metric-card">
+      <div class="label">Attack Classes</div>
+      <div class="value">8</div>
+      <div class="sub">BENIGN + 7 attack types</div>
+    </div>
+    <div class="metric-card">
+      <div class="label">MITRE Techniques</div>
+      <div class="value">7</div>
+      <div class="sub">ATT&CK mapped</div>
+    </div>
+    <div class="metric-card">
+      <div class="label">Current Severity</div>
+      <div class="value">
+        <span class="severity-badge severity-{{ severity }}">{{ severity }}</span>
+      </div>
+      <div class="sub">This event</div>
+    </div>
+  </div>
+
+  <div class="main-grid">
+
+    <!-- Event Details -->
+    <div class="card">
+      <h2>Event Details</h2>
+      <div class="event-grid">
+        <div class="field">
+          <div class="field-label">Source IP</div>
+          <div class="field-value">{{ event.get('src_ip', 'N/A') }}</div>
+        </div>
+        <div class="field">
+          <div class="field-label">Destination IP</div>
+          <div class="field-value">{{ event.get('dst_ip', 'N/A') }}</div>
+        </div>
+        <div class="field">
+          <div class="field-label">Destination Port</div>
+          <div class="field-value">{{ event.get('dst_port', 'N/A') }}</div>
+        </div>
+        <div class="field">
+          <div class="field-label">Protocol</div>
+          <div class="field-value">{{ event.get('protocol', 'N/A') }}</div>
+        </div>
+        <div class="field">
+          <div class="field-label">Flow Duration (μs)</div>
+          <div class="field-value">{{ "%.0f"|format(event.get('flow_duration', 0)) }}</div>
+        </div>
+        <div class="field">
+          <div class="field-label">Packets/sec</div>
+          <div class="field-value">{{ "%.1f"|format(event.get('flow_pkts_per_sec', 0)) }}</div>
+        </div>
+        <div class="field">
+          <div class="field-label">Bytes/sec</div>
+          <div class="field-value">{{ "%.1f"|format(event.get('flow_bytes_per_sec', 0)) }}</div>
+        </div>
+        <div class="field">
+          <div class="field-label">Ground Truth</div>
+          <div class="field-value">{{ event.get('ground_truth', 'N/A') }}</div>
+        </div>
+      </div>
+      <button class="refresh-btn" onclick="location.reload()">▶ Simulate Next Event</button>
+    </div>
+
+    <!-- Detection Results -->
+    <div class="card">
+      <h2>Detection Results</h2>
+      {% if techniques %}
+        {% for t in techniques %}
+        <div class="technique-card">
+          <div class="technique-id">{{ t.technique_id }} — <span class="severity-badge severity-{{ t.severity }}">{{ t.severity }}</span></div>
+          <div class="technique-name">{{ t.technique_name }}</div>
+          <div class="technique-playbook">{{ t.attack_class if t.attack_class else '' }}</div>
+        </div>
+        {% endfor %}
+        <div class="field" style="margin-top:16px;">
+          <div class="field-label">Response Playbook</div>
+          <div class="playbook-box">{{ playbook }}</div>
+        </div>
+      {% else %}
+        <div class="technique-card">
+          <div class="technique-id" style="color:#3fb950;">✓ BENIGN TRAFFIC</div>
+          <div class="technique-name">No threat detected</div>
+          <div class="technique-playbook">Normal network flow — no action required.</div>
+        </div>
+      {% endif %}
+    </div>
+
+  </div>
+</div>
+
+</body>
+</html>
