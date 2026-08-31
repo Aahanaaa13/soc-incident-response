@@ -1,5 +1,8 @@
-flask
-pandas
-scikit-learn
-numpy
-scapy
+Flask==3.1.2
+pandas==3.0.0
+scikit-learn==1.9.0
+numpy==2.4.2
+scapy==2.7.0
+joblib==1.5.3
+python-dotenv==1.2.3
+pytest==9.1.1

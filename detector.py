@@ -4,6 +4,15 @@ from sklearn.preprocessing import StandardScaler, LabelEncoder
 from sklearn.model_selection import cross_val_score, StratifiedKFold
 import numpy as np
 import json, os
+import joblib
+import logging
+from responder import respond_to_threat
+
+logger = logging.getLogger(__name__)
+
+MODEL_PATH   = "model.pkl"
+SCALER_PATH  = "scaler.pkl"
+ENCODER_PATH = "encoder.pkl"
 
 FEATURES = [
     "flow_duration", "fwd_packets", "bwd_packets",
@@ -100,8 +109,29 @@ def train_model(logs):
     _model.fit(X_scaled, y)
 
     classes = list(_encoder.classes_)
-    print(f"Model trained | Classes: {classes}")
+    logger.info("Model trained | Classes: %s", classes)
+
+    joblib.dump(_model, MODEL_PATH)
+    joblib.dump(_scaler, SCALER_PATH)
+    joblib.dump(_encoder, ENCODER_PATH)
+
     return classes
+
+def get_feature_importances():
+    if _model is None:
+        return {}
+    return dict(zip(FEATURES, [round(float(x), 4) for x in _model.feature_importances_]))
+
+def load_or_train_model(logs):
+    global _model, _scaler, _encoder
+    if os.path.exists(MODEL_PATH) and os.path.exists(SCALER_PATH) and os.path.exists(ENCODER_PATH):
+        _model   = joblib.load(MODEL_PATH)
+        _scaler  = joblib.load(SCALER_PATH)
+        _encoder = joblib.load(ENCODER_PATH)
+        logger.info("Loaded saved model | Classes: %s", list(_encoder.classes_))
+        return list(_encoder.classes_)
+    else:
+        return train_model(logs)
 
 def detect_threat(log):
     if _model is None:
@@ -116,12 +146,14 @@ def detect_threat(log):
         return []
 
     mitre = MITRE_MAP.get(pred_class, MITRE_MAP["Other"])
+    action = respond_to_threat(mitre["severity"])
     return [{
-        "technique_id":   mitre["technique_id"],
-        "technique_name": mitre["technique_name"],
-        "attack_class":   pred_class,
-        "severity":       mitre["severity"],
-        "playbook":       mitre["playbook"]
+        "technique_id":    mitre["technique_id"],
+        "technique_name":  mitre["technique_name"],
+        "attack_class":    pred_class,
+        "severity":        mitre["severity"],
+        "playbook":        mitre["playbook"],
+        "response_action": action
     }]
 
 def run_evaluation(logs):
@@ -151,8 +183,8 @@ def run_evaluation(logs):
     with open("logs/detection_metrics.json", "w") as f:
         json.dump(report, f, indent=2)
 
-    print("\n===== MULTI-CLASS DETECTION REPORT =====")
-    print(classification_report(ground_truth, predictions, zero_division=0))
+    logger.info("MULTI-CLASS DETECTION REPORT")
+    logger.info("\n%s", classification_report(ground_truth, predictions, zero_division=0))
     return report, classes
 
 def run_cross_validation(logs):
@@ -173,7 +205,7 @@ def run_cross_validation(logs):
     cv = StratifiedKFold(n_splits=5, shuffle=True, random_state=42)
     scores = cross_val_score(model, X_scaled, y, cv=cv, scoring='f1_weighted')
 
-    print(f"\n===== 5-FOLD CROSS VALIDATION =====")
-    print(f"F1 Weighted (mean): {scores.mean():.2f}")
-    print(f"F1 Weighted (std):  {scores.std():.2f}")
+    logger.info("5-FOLD CROSS VALIDATION")
+    logger.info("F1 Weighted (mean): %.2f", scores.mean())
+    logger.info("F1 Weighted (std):  %.2f", scores.std())
     return scores

@@ -43,11 +43,14 @@ def load_cicids(data_folder="data", samples_per_class=1000):
     csv_files = glob.glob(os.path.join(data_folder, "*.csv"))
 
     if not csv_files:
-        # Fallback to single file
-        csv_files = glob.glob("data.csv") + glob.glob("data/*.csv")
+        # Fallback to the default 'data' folder ONLY if the caller didn't
+        # explicitly request a different folder — otherwise a nonexistent
+        # custom folder would silently fall back to loading unrelated data.
+        if data_folder == "data":
+            csv_files = glob.glob("data.csv") + glob.glob("data/*.csv")
 
     if not csv_files:
-        raise FileNotFoundError("No CSV files found in data/ folder")
+        raise FileNotFoundError(f"No CSV files found in '{data_folder}' folder")
 
     print(f"Found {len(csv_files)} CSV file(s):")
     for f in csv_files:

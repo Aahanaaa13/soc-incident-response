@@ -3,6 +3,9 @@ from collections import defaultdict
 from datetime import datetime
 import threading
 import time
+import logging
+
+logger = logging.getLogger(__name__)
 
 # Flow tracker — groups packets into flows like CICIDS does
 flow_table = defaultdict(lambda: {
@@ -25,6 +28,7 @@ flow_table = defaultdict(lambda: {
 })
 
 completed_flows = []
+flow_lock = threading.Lock()
 FLOW_TIMEOUT = 5  # seconds — close flow if no packets for 5s
 
 def get_flow_key(packet):
@@ -59,39 +63,40 @@ def process_packet(packet):
     if key is None:
         return
 
-    flow = flow_table[key]
-    now = time.time()
+    with flow_lock:
+        flow = flow_table[key]
+        now = time.time()
 
-    # Initialize flow
-    if flow["start_time"] is None:
-        flow["start_time"] = now
-        flow["src_ip"]   = packet[IP].src
-        flow["dst_ip"]   = packet[IP].dst
-        flow["dst_port"] = packet[TCP].dport if TCP in packet else (packet[UDP].dport if UDP in packet else 0)
-        flow["protocol"] = packet[IP].proto
+        # Initialize flow
+        if flow["start_time"] is None:
+            flow["start_time"] = now
+            flow["src_ip"]   = packet[IP].src
+            flow["dst_ip"]   = packet[IP].dst
+            flow["dst_port"] = packet[TCP].dport if TCP in packet else (packet[UDP].dport if UDP in packet else 0)
+            flow["protocol"] = packet[IP].proto
 
-    flow["end_time"] = now
-    pkt_len = len(packet)
+        flow["end_time"] = now
+        pkt_len = len(packet)
 
-    # Determine direction
-    is_forward = packet[IP].src == flow["src_ip"]
+        # Determine direction
+        is_forward = packet[IP].src == flow["src_ip"]
 
-    if is_forward:
-        flow["fwd_packets"] += 1
-        flow["fwd_bytes"]   += pkt_len
-    else:
-        flow["bwd_packets"] += 1
-        flow["bwd_bytes"]   += pkt_len
+        if is_forward:
+            flow["fwd_packets"] += 1
+            flow["fwd_bytes"]   += pkt_len
+        else:
+            flow["bwd_packets"] += 1
+            flow["bwd_bytes"]   += pkt_len
 
-    # TCP flags
-    if TCP in packet:
-        flags = packet[TCP].flags
-        if flags & 0x02: flow["syn_count"] += 1  # SYN
-        if flags & 0x01: flow["fin_count"] += 1  # FIN
-        if flags & 0x08: flow["psh_count"] += 1  # PSH
+        # TCP flags
+        if TCP in packet:
+            flags = packet[TCP].flags
+            if flags & 0x02: flow["syn_count"] += 1  # SYN
+            if flags & 0x01: flow["fin_count"] += 1  # FIN
+            if flags & 0x08: flow["psh_count"] += 1  # PSH
 
-    flow["packet_times"].append(now)
-    flow["packet_lengths"].append(pkt_len)
+        flow["packet_times"].append(now)
+        flow["packet_lengths"].append(pkt_len)
 
 def flow_to_log(key, flow):
     """Convert a completed flow into the format your ML model expects"""
@@ -137,18 +142,18 @@ def expire_old_flows():
     """Background thread — closes flows that haven't seen packets recently"""
     while True:
         now = time.time()
-        expired_keys = [
-            k for k, v in flow_table.items()
-            if v["end_time"] and (now - v["end_time"]) > FLOW_TIMEOUT
-        ]
-        for key in expired_keys:
-            flow = flow_table.pop(key)
-            if flow["fwd_packets"] + flow["bwd_packets"] >= 2:
-                log = flow_to_log(key, flow)
-                completed_flows.append(log)
-                # Keep only last 500 flows in memory
-                if len(completed_flows) > 500:
-                    completed_flows.pop(0)
+        with flow_lock:
+            expired_keys = [
+                k for k, v in flow_table.items()
+                if v["end_time"] and (now - v["end_time"]) > FLOW_TIMEOUT
+            ]
+            for key in expired_keys:
+                flow = flow_table.pop(key)
+                if flow["fwd_packets"] + flow["bwd_packets"] >= 2:
+                    log = flow_to_log(key, flow)
+                    completed_flows.append(log)
+                    if len(completed_flows) > 500:
+                        completed_flows.pop(0)
         time.sleep(1)
 
 def start_capture(interface=None):
@@ -161,8 +166,8 @@ def start_capture(interface=None):
     t = threading.Thread(target=expire_old_flows, daemon=True)
     t.start()
 
-    print(f"Starting live capture on interface: {interface or 'all'}")
-    print("Press Ctrl+C to stop\n")
+    logger.info("Starting live capture on interface: %s", interface or "all")
+    logger.info("Press Ctrl+C to stop")
 
     sniff(
         iface=interface,

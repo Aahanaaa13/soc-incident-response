@@ -1,0 +1,11 @@
+venv/
+__pycache__/
+*.pyc
+.env
+nexus_soc.db
+model.pkl
+scaler.pkl
+encoder.pkl
+tests/
+.git/
+.pytest_cache/

@@ -1,8 +1,12 @@
+import logging
+
+logger = logging.getLogger(__name__)
+
 def send_email_alert(severity):
     if severity == "HIGH":
-        print("EMAIL ALERT SENT to security team (simulated)")
+        logger.warning("EMAIL ALERT SENT to security team (simulated)")
     else:
-        print("No email alert required")
+        logger.info("No email alert required")
 
 def respond_to_threat(severity):
     if severity == "HIGH":

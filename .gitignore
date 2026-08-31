@@ -1,7 +1,13 @@
-data/
 venv/
 __pycache__/
 *.pyc
-logs/events.json
-*.csv
 .env
+nexus_soc.db
+model.pkl
+scaler.pkl
+encoder.pkl
+.pytest_cache/
+logs/*.json
+
+data/
+data.csv
